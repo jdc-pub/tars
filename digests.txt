@@ -1,3 +1,3 @@
 # Pinned base image. Move it with: tars os bump
 
-quay.io/fedora-ostree-desktops/cosmic-atomic:44    sha256:ffca1b65804b44c446864d9c8a8b41dde884be8706b6af8f464e3c6f19aa2a72
+quay.io/fedora-ostree-desktops/cosmic-atomic:44    sha256:e43ba20b735e8774739c2a7c29524d53b51eab15948c9fcc66b8687b25adbeab
