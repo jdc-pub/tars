@@ -110,13 +110,20 @@ base_rpms() { # image, digest: the base's RPMs, cached since a digest never chan
 }
 
 build() {
-  local ref digest base changed
+  local ref digest revision base changed
   read -r ref digest < <(base_pin)
   [[ $digest =~ ^sha256:[0-9a-f]{64}$ ]] || die "bad digest in $pins: '$digest'"
 
+  # The commit the build inputs come from; -dirty if they differ from it. The
+  # base digest is labelled separately, so a bump alone does not count.
+  revision=$(git -C "$root" rev-parse --short=12 HEAD)
+  if [[ -n $(git -C "$root" status --porcelain -- Containerfile .containerignore packages.txt system) ]]; then
+    revision+=-dirty
+  fi
+
   sudo podman build --pull=missing --no-cache \
     --build-arg BASE="${ref%:*}@$digest" \
-    --build-arg REVISION="$(git -C "$root" describe --always --dirty --abbrev=12)" \
+    --build-arg REVISION="$revision" \
     -t "$image" "$root"
 
   rpms_of "$image" > "$manifest.tmp"

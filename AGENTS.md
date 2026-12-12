@@ -6,7 +6,7 @@ Fedora 44 COSMIC Atomic as a bootable container image, built with `bootc` from a
 
 | Path | What it holds |
 | --- | --- |
-| `Containerfile` | One pinned input (the base image) and one floating one (the layered packages). No third-party code in the build. Brands `/usr/lib/os-release` (`PRETTY_NAME`, `IMAGE_ID=tars`, `IMAGE_VERSION`), sets OCI labels including the git revision, and ends with `bootc container lint --fatal-warnings`, so content left in `/var` or `/run` fails the build. |
+| `Containerfile` | One pinned input (the base image) and one floating one (the layered packages). No third-party code in the build. Brands `/usr/lib/os-release` (`PRETTY_NAME`, `IMAGE_ID=tars`, `IMAGE_VERSION`), sets OCI labels including the git revision of the build inputs (`-dirty` if they differ from it; `digests.txt` does not count, since the base is labelled separately as `org.opencontainers.image.base.name`), and ends with `bootc container lint --fatal-warnings`, so content left in `/var` or `/run` fails the build. |
 | `.containerignore` | Allowlist: only `packages.txt` and `system/` reach the build context. |
 | `digests.txt` | The pinned base image digest, written by `tars os bump`. Do not hand-edit. |
 | `packages.txt` | Layered RPM names, hand-edited, one per line; `#` starts a comment. They float. |
