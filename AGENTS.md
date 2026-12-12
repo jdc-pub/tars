@@ -19,6 +19,7 @@ Fedora 44 COSMIC Atomic as a bootable container image, built with `bootc` from a
 | `bin/tars` | Dispatcher. `tars <cmd>` runs the `tars-<cmd>` script beside it. |
 | `bin/tars-os` | Image management (bump, build, deploy, update, status). |
 | `bin/tars-git` | Runs git in this repo from any directory. |
+| `.github/workflows/build.yml` | CI: shellcheck on `bin/*`, and `tars os build` (which runs `bootc container lint`) on pushes to `main`, pull requests and weekly. Builds only; nothing is published. Actions are pinned by commit SHA. |
 | `bin/tars-verify` | Checks `packages.txt` and `manifest.txt` against the running system: every entry is in the manifest and installed, and the manifest equals the installed RPMs. Exits 1 on any mismatch. |
 
 ## Build and update
