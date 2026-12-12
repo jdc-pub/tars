@@ -13,7 +13,8 @@ COPY system/etc/pki/rpm-gpg/ /etc/pki/rpm-gpg/
 # image, so there is no "dnf clean all". --refresh re-fetches repo metadata
 # every build; without it the kept metadata would hide new versions.
 # packages.txt: one name or full spec per line; "#" starts a comment. set -f
-# hands entries to dnf as written, so the shell never expands them as globs.
+# hands entries to dnf as written, so the shell never expands them as globs;
+# set +f turns globbing back on for the cleanup.
 # /run and /var hold no image content (bootc container lint): dnf's own state
 # goes, and package state directories are created at runtime by their units'
 # StateDirectory= and CacheDirectory=.
@@ -23,6 +24,7 @@ RUN --mount=type=cache,target=/var/cache/libdnf5,sharing=locked \
  && pkgs=$(sed 's/#.*//' /tmp/packages.txt) \
  && dnf install -y --refresh --setopt=install_weak_deps=False \
       --setopt=keepcache=1 $pkgs \
+ && set +f \
  && rm -rf /tmp/packages.txt /run/dnf /var/lib/dnf /var/log/dnf5.log* \
       /var/cache/ldconfig/aux-cache \
  && rm -rf /var/lib/rex /var/lib/tailscale /var/cache/tailscale
