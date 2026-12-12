@@ -18,8 +18,8 @@ commands:
   bump      Move the base pin (digests.txt) to the current digest of :$tag
             and show the change
   build     Build the image into root's container storage, record its
-            installed RPMs in manifest.txt, prune untagged images, show what
-            changed since the last commit and offer to commit it
+            installed RPMs in manifest.txt, remove the image it replaced,
+            show what changed since the last commit and offer to commit it
   deploy    Stage the rebuilt image with "bootc upgrade" (reboot to apply)
   update    bump + build (with the diff and commit offer), then offer to deploy
   status    Show the deployment status and the age of the base pin
@@ -110,7 +110,7 @@ base_rpms() { # image, digest: the base's RPMs, cached since a digest never chan
 }
 
 build() {
-  local ref digest revision base changed
+  local ref digest revision previous base changed
   read -r ref digest < <(base_pin)
   [[ $digest =~ ^sha256:[0-9a-f]{64}$ ]] || die "bad digest in $pins: '$digest'"
 
@@ -121,7 +121,10 @@ build() {
     revision+=-dirty
   fi
 
-  sudo podman build --pull=missing --no-cache \
+  previous=$(sudo podman image inspect --format '{{.Id}}' "$image" 2>/dev/null || true)
+
+  # --layers=false keeps no intermediate images, so only the final one remains.
+  sudo podman build --pull=missing --no-cache --layers=false \
     --build-arg BASE="${ref%:*}@$digest" \
     --build-arg REVISION="$revision" \
     -t "$image" "$root"
@@ -141,8 +144,11 @@ build() {
     echo "tars os: warning: cannot list the base image's packages; skipped the check for replaced base packages" >&2
   fi
 
-  # Each build untags the previous image; bootc keeps its own copy.
-  sudo podman image prune -f >/dev/null
+  # The build untagged the image it replaced; bootc keeps its own copy.
+  if [[ -n $previous && $previous != "$(sudo podman image inspect --format '{{.Id}}' "$image")" ]]; then
+    sudo podman rmi "$previous" >/dev/null \
+      || echo "tars os: warning: could not remove the previous image $previous" >&2
+  fi
 
   show_changes || true
   offer_commit
