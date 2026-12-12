@@ -23,6 +23,8 @@ commands:
   deploy    Stage the rebuilt image with "bootc upgrade" (reboot to apply)
   update    bump + build (with the diff and commit offer), then offer to deploy
   status    Show the deployment status and the age of the base pin
+  changes   Show package changes between deployments (staged vs booted,
+            else booted vs rollback); --changelogs adds changelogs
 USAGE
 }
 
@@ -131,6 +133,10 @@ build() {
 }
 
 deploy() { sudo bootc upgrade; }
+
+# Booted vs staged deployment, or booted vs rollback when nothing is staged.
+# Extra arguments go to rpm-ostree db diff, e.g. --changelogs.
+changes() { rpm-ostree db diff "$@"; }
 status() {
   sudo bootc status
   echo
@@ -163,6 +169,6 @@ update() {
 
 cmd=${1:-}
 case $cmd in
-  bump|build|deploy|update|status) shift; "$cmd" "$@" ;;
+  bump|build|deploy|update|status|changes) shift; "$cmd" "$@" ;;
   *) usage; [[ $cmd =~ ^(-h|--help|help)?$ ]] ;;
 esac
