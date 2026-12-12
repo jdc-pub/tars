@@ -21,3 +21,16 @@ RUN --mount=type=cache,target=/var/cache/libdnf5,sharing=locked \
 
 # Files under system/ are copied onto / as-is.
 COPY system/ /
+
+# Identify the image. The base's org.opencontainers.image.version is kept, so
+# "bootc status" shows the Fedora compose it was built on.
+ARG REVISION=unknown
+LABEL org.opencontainers.image.title="tars" \
+      org.opencontainers.image.description="Fedora COSMIC Atomic with a personal layer" \
+      org.opencontainers.image.source="https://github.com/jdc-pub/tars" \
+      org.opencontainers.image.revision="${REVISION}"
+RUN . /usr/lib/os-release \
+ && sed -i -e '/^IMAGE_\(ID\|VERSION\)=/d' \
+      -e "s/^PRETTY_NAME=.*/PRETTY_NAME=\"tars ${OSTREE_VERSION} (Fedora ${VARIANT})\"/" \
+      /usr/lib/os-release \
+ && printf 'IMAGE_ID=tars\nIMAGE_VERSION=%s\n' "${OSTREE_VERSION}" >> /usr/lib/os-release
