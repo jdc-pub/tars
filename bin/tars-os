@@ -166,8 +166,8 @@ pin_age() { # Fedora removes dated tags after about four weeks
   local ref digest created days
   read -r ref digest < <(base_pin)
   if ! created=$(skopeo inspect --format '{{.Created.Unix}}' "docker://${ref%:*}@$digest" 2>/dev/null); then
-    echo "base pin: cannot inspect ${ref%:*}@$digest; run 'tars os update'" >&2
-    return 1
+    echo "base pin age: unknown (registry unreachable, or the pinned digest is gone; if gone, run 'tars os update')" >&2
+    return 0
   fi
   days=$(( ($(date +%s) - created) / 86400 ))
   echo "base pin age: ${days}d"
