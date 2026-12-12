@@ -22,7 +22,7 @@ commands:
             changed since the last commit and offer to commit it
   deploy    Stage the rebuilt image with "bootc upgrade" (reboot to apply)
   update    bump + build (with the diff and commit offer), then offer to deploy
-  status    Show the deployment status
+  status    Show the deployment status and the age of the base pin
 USAGE
 }
 
@@ -131,7 +131,25 @@ build() {
 }
 
 deploy() { sudo bootc upgrade; }
-status() { sudo bootc status; }
+status() {
+  sudo bootc status
+  echo
+  pin_age
+}
+
+pin_age() { # Fedora removes dated tags after about four weeks
+  local ref digest created days
+  read -r ref digest < <(base_pin)
+  if ! created=$(skopeo inspect --format '{{.Created.Unix}}' "docker://${ref%:*}@$digest" 2>/dev/null); then
+    echo "base pin: cannot inspect ${ref%:*}@$digest; run 'tars os update'" >&2
+    return 1
+  fi
+  days=$(( ($(date +%s) - created) / 86400 ))
+  echo "base pin age: ${days}d"
+  if ((days >= 21)); then
+    echo "tars os: warning: the pinned base expires soon; run 'tars os update'" >&2
+  fi
+}
 
 update() {
   local ans=
