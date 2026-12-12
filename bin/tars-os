@@ -160,7 +160,8 @@ deploy() { sudo bootc upgrade; }
 # Extra arguments go to rpm-ostree db diff, e.g. --changelogs.
 changes() { rpm-ostree db diff "$@"; }
 
-# Files in /etc that differ from the image: state to move into system/.
+# Files in /etc that differ from the image. Move config into system/; host
+# identity and secrets (shadow, machine-id, SSH host keys) stay out of it.
 drift() { (($# == 0)) || { usage >&2; exit 1; }; sudo ostree admin config-diff; }
 status() {
   sudo bootc status

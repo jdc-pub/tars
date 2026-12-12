@@ -37,7 +37,7 @@ The base digest is the reproducibility anchor, together with the built image and
 
 Fedora's dated tags are removed after about four weeks, so an old digest will eventually fail to pull. Run `tars os bump` or `tars os update` at least that often. `tars os status` prints the pin's age and warns from 21 days.
 
-`tars os changes` runs `rpm-ostree db diff` (staged vs booted, else booted vs rollback). `tars os drift` runs `ostree admin config-diff`: anything it lists is host state that a reinstall loses, so move it into `system/` or drop it.
+`tars os changes` runs `rpm-ostree db diff` (staged vs booted, else booted vs rollback). `tars os drift` runs `ostree admin config-diff`: anything it lists is host state that a reinstall loses. Move configuration into `system/` or drop it. Per-host identity and secrets are expected drift and never go into `system/`, since the repo is public and every install would share them: `/etc/passwd`, `/etc/shadow`, `/etc/group`, `/etc/gshadow`, `/etc/subuid`, `/etc/subgid`, `/etc/machine-id`, `/etc/hostname`, `/etc/ssh/ssh_host_*`, NetworkManager connection profiles, and anything holding a key, token or password.
 
 `tars os deploy` runs `bootc upgrade`, which follows the image the machine is already on. The one-off move onto the image is `bootc switch`. Switching to the image you are already on is a no-op even if the image behind the name changed. To move to a registry, set `TARS_IMAGE=ghcr.io/<user>/tars:44`, build and push from Actions, and `bootc switch` to it once.
 
