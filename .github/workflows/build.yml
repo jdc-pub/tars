@@ -38,6 +38,21 @@ jobs:
       - name: Build
         run: sudo podman build --pull=always --build-arg REVISION="$GITHUB_SHA" -t localhost/tars .
 
+      # Split the image into layers by package, so a host downloads only the
+      # packages that changed. rpm-ostree from the new image does the split.
+      # --previous-build reuses the packing of the published image, so
+      # unchanged packages keep their layer digests.
+      - name: Rechunk
+        run: |
+          mkdir "$RUNNER_TEMP/oci"
+          sudo podman run --rm --privileged --pull=never \
+            -v /var/lib/containers:/var/lib/containers \
+            -v "$RUNNER_TEMP/oci:/oci" \
+            localhost/tars \
+            rpm-ostree compose build-chunked-oci --bootc --format-version=2 \
+              --max-layers=128 --from=localhost/tars \
+              --previous-build="docker://$IMAGE:latest" --output=oci:/oci/tars
+
       - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         if: env.PUBLISH == 'true'
         with:
@@ -51,8 +66,8 @@ jobs:
         run: |
           release=$(sed -n 's/^ARG FEDORA=//p' Containerfile)
           for tag in "$release" latest; do
-            sudo podman push --authfile ~/.docker/config.json --digestfile digest \
-              localhost/tars "$IMAGE:$tag" >&2
+            sudo skopeo copy --preserve-digests --authfile ~/.docker/config.json \
+              --digestfile digest "oci:$RUNNER_TEMP/oci/tars" "docker://$IMAGE:$tag" >&2
             cat digest; echo
           done | sort -u > digests
           echo "digests=$(paste -sd' ' digests)" >> "$GITHUB_OUTPUT"
