@@ -27,7 +27,7 @@ Every CI build pulls the newest Fedora compose and the newest layered packages; 
 
 The registry and `bootc rollback` are the record of what ran: `bootc status` shows the image digest and the Fedora compose, `rpm-ostree db diff` shows the packages an update changed (staged vs booted, else booted vs rollback).
 
-On the host, `sudo bootc upgrade` stages the newest `:latest` and a reboot applies it. First time only: `sudo bootc switch ghcr.io/jdc-pub/tars:latest`. A new Fedora release is a one-line change to `ARG FEDORA`; hosts on `:latest` follow it, hosts on `:<release>` stay until switched.
+On the host, `bootc-fetch-apply-updates.timer` runs `bootc upgrade` about every 8-10 hours (an hour after boot, then 8 hours after each run, plus up to 2 hours of random delay), which stages the newest `:latest`; the next reboot applies it. A drop-in (`bootc-fetch-apply-updates.service.d/50-tars-stage-only.conf`) removes upstream's `--apply`, so the timer never reboots the machine. `sudo bootc upgrade` does the same on demand. First time only: `sudo bootc switch ghcr.io/jdc-pub/tars:latest`. A new Fedora release is a one-line change to `ARG FEDORA`; hosts on `:latest` follow it, hosts on `:<release>` stay until switched.
 
 To test a change before pushing: `sudo podman build -t localhost/tars .` (root storage, which bootc reads), then `sudo bootc switch --transport containers-storage localhost/tars`; without `--transport` bootc looks for `localhost/tars` in a registry and fails. Switch back to the registry image afterwards.
 
