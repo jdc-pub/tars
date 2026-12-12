@@ -88,6 +88,17 @@ rpms_of() {
     | grep -v '^gpg-pubkey-' | sort
 }
 
+base_rpms() { # image, digest: the base's RPMs, cached since a digest never changes
+  local cache=${XDG_CACHE_HOME:-$HOME/.cache}/tars/base-${2#sha256:}.txt
+  if [[ ! -s $cache ]]; then
+    mkdir -p "${cache%/*}"
+    rpms_of "$1" > "$cache.tmp"
+    mv "$cache.tmp" "$cache"
+    find "${cache%/*}" -name 'base-*.txt' ! -name "${cache##*/}" -delete
+  fi
+  cat "$cache"
+}
+
 build() {
   local ref digest changed
   read -r ref digest < <(base_pin)
@@ -103,7 +114,7 @@ build() {
   mv "$manifest.tmp" "$manifest"
   echo "wrote $(wc -l < "$manifest") packages to manifest.txt"
 
-  changed=$(rpms_of "${ref%:*}@$digest" | comm -23 - "$manifest" || true)
+  changed=$(base_rpms "${ref%:*}@$digest" "$digest" | comm -23 - "$manifest" || true)
   if [[ -n $changed ]]; then
     echo "tars os: warning: base packages replaced or upgraded by this build:" >&2
     sed 's/^/  /' <<< "$changed" >&2
