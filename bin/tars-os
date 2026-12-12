@@ -180,7 +180,14 @@ update() {
 }
 
 cmd=${1:-}
+(($#)) && shift
 case $cmd in
-  bump|build|deploy|update|status|changes|drift) shift; "$cmd" "$@" ;;
+  bump) bump "$@" ;;
+  build) build "$@" ;;
+  deploy) deploy "$@" ;;
+  update) update "$@" ;;
+  status) status "$@" ;;
+  changes) changes "$@" ;;
+  drift) drift "$@" ;;
   *) usage; [[ $cmd =~ ^(-h|--help|help)?$ ]] ;;
 esac
