@@ -98,16 +98,19 @@ rpms_of() {
 base_rpms() { # image, digest: the base's RPMs, cached since a digest never changes
   local cache=${XDG_CACHE_HOME:-$HOME/.cache}/tars/base-${2#sha256:}.txt
   if [[ ! -s $cache ]]; then
-    mkdir -p "${cache%/*}"
-    rpms_of "$1" > "$cache.tmp"
-    mv "$cache.tmp" "$cache"
+    mkdir -p "${cache%/*}" || return
+    if ! rpms_of "$1" > "$cache.tmp" || [[ ! -s $cache.tmp ]]; then
+      rm -f "$cache.tmp"
+      return 1
+    fi
+    mv "$cache.tmp" "$cache" || return
     find "${cache%/*}" -name 'base-*.txt' ! -name "${cache##*/}" -delete
   fi
   cat "$cache"
 }
 
 build() {
-  local ref digest changed
+  local ref digest base changed
   read -r ref digest < <(base_pin)
   [[ $digest =~ ^sha256:[0-9a-f]{64}$ ]] || die "bad digest in $pins: '$digest'"
 
@@ -121,10 +124,14 @@ build() {
   mv "$manifest.tmp" "$manifest"
   echo "wrote $(wc -l < "$manifest") packages to manifest.txt"
 
-  changed=$(base_rpms "${ref%:*}@$digest" "$digest" | comm -23 - "$manifest" || true)
-  if [[ -n $changed ]]; then
-    echo "tars os: warning: base packages replaced or upgraded by this build:" >&2
-    sed 's/^/  /' <<< "$changed" >&2
+  if base=$(base_rpms "${ref%:*}@$digest" "$digest"); then
+    changed=$(comm -23 - "$manifest" <<< "$base")
+    if [[ -n $changed ]]; then
+      echo "tars os: warning: base packages replaced or upgraded by this build:" >&2
+      sed 's/^/  /' <<< "$changed" >&2
+    fi
+  else
+    echo "tars os: warning: cannot list the base image's packages; skipped the check for replaced base packages" >&2
   fi
 
   # Each build untags the previous image; bootc keeps its own copy.
