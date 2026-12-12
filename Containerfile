@@ -6,6 +6,7 @@ FROM ${BASE}
 # Repo definitions and dnf config must exist before the install below.
 COPY system/etc/yum.repos.d/ /etc/yum.repos.d/
 COPY system/etc/dnf/ /etc/dnf/
+COPY system/etc/pki/rpm-gpg/ /etc/pki/rpm-gpg/
 
 COPY packages.txt /tmp/packages.txt
 # The cache mount keeps downloaded RPMs between builds and stays out of the
