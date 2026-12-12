@@ -12,12 +12,17 @@ COPY system/etc/pki/rpm-gpg/ /etc/pki/rpm-gpg/
 # image, so there is no "dnf clean all". --refresh re-fetches repo metadata
 # every build; without it the kept metadata would hide new versions.
 # packages.txt: one name or full spec per line; "#" starts a comment.
+# /run and /var hold no image content (bootc container lint): dnf's own state
+# goes, and package state directories are created at runtime by their units'
+# StateDirectory= and CacheDirectory=.
 COPY packages.txt /tmp/packages.txt
 RUN --mount=type=cache,target=/var/cache/libdnf5,sharing=locked \
     pkgs=$(sed 's/#.*//' /tmp/packages.txt) \
  && dnf install -y --refresh --setopt=install_weak_deps=False \
       --setopt=keepcache=1 $pkgs \
- && rm /tmp/packages.txt
+ && rm -rf /tmp/packages.txt /run/dnf /var/lib/dnf /var/log/dnf5.log* \
+      /var/cache/ldconfig/aux-cache \
+ && rm -rf /var/lib/rex /var/lib/tailscale /var/cache/tailscale
 
 # Files under system/ are copied onto / as-is.
 COPY system/ /
@@ -35,4 +40,4 @@ RUN . /usr/lib/os-release \
       /usr/lib/os-release \
  && printf 'IMAGE_ID=tars\nIMAGE_VERSION=%s\n' "${OSTREE_VERSION}" >> /usr/lib/os-release
 
-RUN bootc container lint
+RUN bootc container lint --fatal-warnings
