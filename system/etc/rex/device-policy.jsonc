@@ -1,0 +1,10 @@
+// Rex device policy: https://www.superlogical.com/rex/docs/server/device-policy
+// No network listeners, built-in Tailscale or pairing. Rex is reachable through
+// its local Unix socket only, so from another machine it goes over SSH.
+// Rex ignores this file, and locks every feature, unless it and its directory
+// are root-owned and not group- or world-writable.
+{
+  "version": 1,
+  "managed_by": "tars",
+  "allow_remote_access": false,
+}
