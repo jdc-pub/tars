@@ -1,36 +1,52 @@
 # tars
 
-Fedora 44 COSMIC Atomic as a bootable container image (`bootc`).
+[![build](https://github.com/jdc-pub/tars/actions/workflows/build.yml/badge.svg)](https://github.com/jdc-pub/tars/actions/workflows/build.yml)
 
-## Use
+Fedora 44 COSMIC Atomic, built with `bootc` from a plain `Containerfile`.
 
-Run on the host. Needs `podman`, `skopeo`, `bootc` and `sudo`. Optionally `ln -s "$PWD/bin/tars" ~/.local/bin/tars`.
+| | |
+| --- | --- |
+| Base | `quay.io/fedora-ostree-desktops/cosmic-atomic:44`, pinned by digest in `digests.txt` |
+| Packages | `packages.txt`; exact versions recorded in `manifest.txt` |
+| Overlay | `system/`, copied onto `/` |
+| Remote access | `sshd` (keys only) over Tailscale; public zone accepts DHCPv6 only |
+| Security keys | `yubikey-manager`, `pam-u2f`, `yubico-piv-tool`, `fido2-tools` |
+| Sensor log | `/var/log/tars/sensors.log`, every 2 s, fsynced; last three boots as `sensors.{1,2,3}.log` |
+| Checks | `bootc container lint --fatal-warnings`; CI on every push and weekly |
 
-```sh
-bin/tars              # list commands
-bin/tars os           # list OS subcommands
-bin/tars os bump      # move the base pin to the current digest of the tag
-bin/tars os build     # build into root's container storage, write manifest.txt, offer to commit
-bin/tars os deploy    # stage the rebuilt image (bootc upgrade; reboot to apply)
-bin/tars os update    # bump + build, then offer to deploy
-bin/tars os status    # show deployments
-```
+## Install
 
-`tars git <args>` runs git in this repo from anywhere.
-
-`tars` dispatches `tars <cmd>` to the `tars-<cmd>` script beside it, so new areas are new `tars-*` files.
-
-Install stock Fedora COSMIC Atomic from the official ISO first. Then, once per install, move onto the image:
+On stock Fedora COSMIC Atomic:
 
 ```sh
-bin/tars os build
+git clone https://github.com/jdc-pub/tars ~/.local/share/tars
+ln -s ~/.local/share/tars/bin/tars ~/.local/bin/tars
+tars os build
 sudo bootc switch --transport containers-storage localhost/tars:44
+systemctl reboot
 ```
 
-Reboot. From then on, update with `tars os update` and reboot. Roll back with `bootc rollback` or the boot menu.
+## Commands
+
+| Command | |
+| --- | --- |
+| `tars os update` | bump + build, then offer to deploy |
+| `tars os bump` | Move the base pin to the current digest |
+| `tars os build` | Build, write `manifest.txt`, offer to commit |
+| `tars os deploy` | `bootc upgrade`; reboot to apply |
+| `tars os status` | Deployments and base pin age |
+| `tars os changes` | Package diff between deployments (`--changelogs`) |
+| `tars os drift` | `/etc` files changed from the image |
+| `tars verify` | `packages.txt` and `manifest.txt` against the running system |
+| `tars git …` | git in this repo from anywhere |
+
+Roll back with `sudo bootc rollback` or the boot menu.
 
 ## Sensor log
 
-`tars-sensor-log.service` (enabled in the image) writes one line every 2 s to `/var/log/tars/sensors.log`: every hwmon temperature, fan, power and voltage reading, CPU busy %, peak clock, and the busiest process when the CPU is over 20% busy. Each line is `fsync`ed, so a hard power cut or thermal trip loses at most one sample. The file holds between 1000 and 2000 of the latest samples (33 to 66 min), because it trims in batches, and the previous three boots are kept as `sensors.1.log` to `sensors.3.log`. After a crash, read the end of `sensors.1.log`.
+| Setting | Default |
+| --- | --- |
+| `TARS_SENSOR_INTERVAL` | `2` s |
+| `TARS_SENSOR_KEEP` | `1000` samples (file holds 1000–2000) |
 
-Source: `system/usr/libexec/tars/sensor-log`. Tune with `TARS_SENSOR_INTERVAL` and `TARS_SENSOR_KEEP` in the unit.
+After a crash: `tail /var/log/tars/sensors.1.log`.
