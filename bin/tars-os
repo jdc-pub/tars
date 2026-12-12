@@ -94,7 +94,9 @@ build() {
   [[ $digest =~ ^sha256:[0-9a-f]{64}$ ]] || die "bad digest in $pins: '$digest'"
 
   sudo podman build --pull=missing --no-cache \
-    --build-arg BASE="${ref%:*}@$digest" -t "$image" "$root"
+    --build-arg BASE="${ref%:*}@$digest" \
+    --build-arg REVISION="$(git -C "$root" describe --always --dirty --abbrev=12)" \
+    -t "$image" "$root"
 
   rpms_of "$image" > "$manifest.tmp"
   [[ -s $manifest.tmp ]] || die "empty package manifest"
