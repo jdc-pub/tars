@@ -34,3 +34,5 @@ RUN . /usr/lib/os-release \
       -e "s/^PRETTY_NAME=.*/PRETTY_NAME=\"tars ${OSTREE_VERSION} (Fedora ${VARIANT})\"/" \
       /usr/lib/os-release \
  && printf 'IMAGE_ID=tars\nIMAGE_VERSION=%s\n' "${OSTREE_VERSION}" >> /usr/lib/os-release
+
+RUN bootc container lint
