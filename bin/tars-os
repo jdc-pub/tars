@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 root=$(dirname "$(dirname "$(readlink -f "$0")")")
-tag=${TARS_TAG:-44}
+tag=${TARS_TAG:-45}
 image=${TARS_IMAGE:-localhost/tars:$tag}
 base_ref=quay.io/fedora-ostree-desktops/cosmic-atomic:$tag
 pins=$root/digests.txt

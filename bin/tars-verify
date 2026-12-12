@@ -33,7 +33,7 @@ die() { echo "tars verify: $*" >&2; exit 1; }
 fail=0
 bad() { echo "  $*"; fail=1; }
 
-# Entries of packages.txt: a name, or a full spec such as gcc-16.2.1-2.fc44.
+# Entries of packages.txt: a name, or a full spec such as gcc-16.2.1-2.fc45.
 mapfile -t entries < <(sed 's/#.*//; s/^[[:space:]]*//; s/[[:space:]]*$//' "$packages" | grep .)
 
 installed=$(LC_ALL=C rpm -qa --qf "$rpm_qf" | grep -v '^gpg-pubkey-' | sort)
