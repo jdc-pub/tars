@@ -74,11 +74,14 @@ show_changes() {
 offer_commit() {
   local g=(git -C "$root") f present=() ans=
   for f in "${tracked[@]}"; do [[ -e $root/$f ]] && present+=("$f"); done
-  "${g[@]}" add -- "${present[@]}"
-  if "${g[@]}" diff --cached --quiet -- "${present[@]}"; then return 0; fi
-  if [[ ! -t 0 ]]; then echo "changes are staged; commit them with: tars git commit"; return 0; fi
+  [[ -n $("${g[@]}" status --porcelain -- "${present[@]}") ]] || return 0
+  if [[ ! -t 0 ]]; then
+    echo "commit with: tars git commit -m 'os: update' -- ${present[*]}"
+    return 0
+  fi
   read -r -p "Commit these changes? [y/N] " ans || true
   if [[ $ans == [yY]* ]]; then
+    "${g[@]}" add -- "${present[@]}"
     "${g[@]}" commit -e -m "os: update" -- "${present[@]}"
   fi
 }
