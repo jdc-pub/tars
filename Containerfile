@@ -24,6 +24,7 @@ RUN --mount=type=cache,target=/var/cache/libdnf5,sharing=locked \
     set -f \
  && pkgs=$(sed 's/#.*//' /tmp/packages.txt) \
  && dnf install -y --refresh --setopt=install_weak_deps=False \
+      --setopt=max_parallel_downloads=10 \
       --setopt=keepcache=1 $pkgs \
  && set +f \
  && rm -rf /tmp/packages.txt /run/dnf /var/lib/dnf /var/log/dnf5.log* \

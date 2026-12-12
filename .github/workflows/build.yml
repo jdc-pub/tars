@@ -56,15 +56,29 @@ jobs:
           BASE: ${{ steps.base.outputs.base }}
           DIGEST: ${{ steps.base.outputs.digest }}
         run: |
-          # Free disk space for the base image.
-          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache
-          df -h /
           sudo podman build --pull=always --from "$BASE@$DIGEST" \
             --label "org.opencontainers.image.base.digest=$DIGEST" \
             --build-arg REVISION="$GITHUB_SHA" -t localhost/tars .
 
+      # Split the image into layers by package, so a host downloads only the
+      # packages that changed. rpm-ostree from the new image does the split.
+      # --previous-build reuses the packing of the published image, so
+      # unchanged packages keep their layer digests.
+      - name: Rechunk
+        id: rechunk
+        if: steps.build.outcome == 'success'
+        run: |
+          mkdir "$RUNNER_TEMP/oci"
+          sudo podman run --rm --privileged --pull=never \
+            -v /var/lib/containers:/var/lib/containers \
+            -v "$RUNNER_TEMP/oci:/oci" \
+            localhost/tars \
+            rpm-ostree compose build-chunked-oci --bootc --format-version=2 \
+              --max-layers=128 --from=localhost/tars \
+              --previous-build="docker://$IMAGE:latest" --output=oci:/oci/tars
+
       - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
-        if: env.PUBLISH == 'true' && steps.build.outcome == 'success'
+        if: env.PUBLISH == 'true' && steps.rechunk.outcome == 'success'
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
@@ -72,20 +86,20 @@ jobs:
 
       - name: Push to :staging
         id: push
-        if: env.PUBLISH == 'true' && steps.build.outcome == 'success'
+        if: env.PUBLISH == 'true' && steps.rechunk.outcome == 'success'
         run: |
-          sudo podman push --authfile ~/.docker/config.json --digestfile digest \
-            localhost/tars "$IMAGE:staging"
+          sudo skopeo copy --preserve-digests --authfile ~/.docker/config.json \
+            --digestfile digest "oci:$RUNNER_TEMP/oci/tars" "docker://$IMAGE:staging"
           echo "digest=$(cat digest)" >> "$GITHUB_OUTPUT"
 
       - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
-        if: env.PUBLISH == 'true' && steps.build.outcome == 'success'
+        if: env.PUBLISH == 'true' && steps.rechunk.outcome == 'success'
 
       # containers/image, which bootc pulls with, reads only the legacy
       # sha256-<digest>.sig signatures, not cosign 3's default bundles:
       # https://github.com/containers/container-libs/issues/388
       - name: Sign
-        if: env.PUBLISH == 'true' && steps.build.outcome == 'success'
+        if: env.PUBLISH == 'true' && steps.rechunk.outcome == 'success'
         env:
           COSIGN_PRIVATE_KEY: ${{ secrets.COSIGN_PRIVATE_KEY }}
           COSIGN_PASSWORD: ${{ secrets.COSIGN_PASSWORD }}
@@ -95,7 +109,7 @@ jobs:
             --key env://COSIGN_PRIVATE_KEY "$IMAGE@$DIGEST"
 
       - name: Promote signed image to :<release> and :latest
-        if: env.PUBLISH == 'true' && steps.build.outcome == 'success'
+        if: env.PUBLISH == 'true' && steps.rechunk.outcome == 'success'
         env:
           DIGEST: ${{ steps.push.outputs.digest }}
           RELEASE: ${{ steps.base.outputs.release }}
@@ -104,3 +118,7 @@ jobs:
             skopeo copy --authfile ~/.docker/config.json --preserve-digests \
               "docker://$IMAGE@$DIGEST" "docker://$IMAGE:$tag"
           done
+
+      - name: Report disk space left
+        if: always()
+        run: df -h /
