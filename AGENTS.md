@@ -18,7 +18,8 @@ Fedora 45 COSMIC Atomic as a bootable container image, built from a plain `Conta
 | `system/usr/lib/systemd/system/*.wants/` | Units enabled in the image, as symlinks. Enable a unit by adding one here, not with `RUN systemctl enable`. |
 | `system/usr/lib/sysusers.d/` | System users the image needs. A package that creates its user with `useradd` needs an entry here, or the user never reaches an installed host. |
 | `system/usr/libexec/tars/sensor-log` | Stdlib-Python sensor logger run by `tars-sensor-log.service`. Writes `/var/log/tars/sensors.log`, fsynced, last 1000-2000 samples, previous three boots kept as `sensors.N.log`. Read `sensors.1.log` after a crash. |
-| `.github/workflows/build.yml` | CI: builds on pushes to `main`, pull requests, on demand and weekly. Builds from `main` are pushed to `ghcr.io/jdc-pub/tars` as `:<release>` and `:latest` and signed with cosign using the `COSIGN_PRIVATE_KEY` secret (and `COSIGN_PASSWORD`, if the key has one). Signatures use cosign's legacy `.sig` format, the only one podman and bootc read. Actions are pinned by commit SHA. |
+| `.github/workflows/build.yml` | CI: builds on pushes to `main`, pull requests, on demand and daily at 06:17 UTC. GitHub pauses schedules in a public repository after 60 days without activity; re-enable the workflow on the Actions page. Builds from `main` are pushed to `ghcr.io/jdc-pub/tars` as `:<release>` and `:latest` and signed with cosign using the `COSIGN_PRIVATE_KEY` secret (and `COSIGN_PASSWORD`, if the key has one). Signatures use cosign's legacy `.sig` format, the only one podman and bootc read. Actions are pinned by commit SHA; cosign is the version cosign-installer pins. |
+| `.github/dependabot.yml` | Opens weekly pull requests that bump the pinned actions. |
 
 ## Build and update
 
@@ -26,7 +27,7 @@ Every CI build pulls the newest Fedora compose and the newest layered packages; 
 
 The registry and `bootc rollback` are the record of what ran: `bootc status` shows the image digest and the Fedora compose, `rpm-ostree db diff` shows the packages an update changed (staged vs booted, else booted vs rollback).
 
-On the host, `sudo bootc upgrade` stages the newest `:latest` and a reboot applies it. First time only: `sudo bootc switch ghcr.io/jdc-pub/tars:latest`. A new Fedora release is a one-line change to `ARG FEDORA`; hosts on `:latest` follow it, hosts on `:<release>` stay until switched.
+On the host, `bootc-fetch-apply-updates.timer` runs `bootc upgrade` about every 8-10 hours (an hour after boot, then 8 hours after each run, plus up to 2 hours of random delay), which stages the newest `:latest`; the next reboot applies it. A drop-in (`bootc-fetch-apply-updates.service.d/50-tars-stage-only.conf`) removes upstream's `--apply`, so the timer never reboots the machine. `sudo bootc upgrade` does the same on demand. First time only: `sudo bootc switch ghcr.io/jdc-pub/tars:latest`. A new Fedora release is a one-line change to `ARG FEDORA`; hosts on `:latest` follow it, hosts on `:<release>` stay until switched.
 
 To test a change before pushing: `sudo podman build -t localhost/tars .` (root storage, which bootc reads), then `sudo bootc switch --transport containers-storage localhost/tars`; without `--transport` bootc looks for `localhost/tars` in a registry and fails. Switch back to the registry image afterwards.
 
