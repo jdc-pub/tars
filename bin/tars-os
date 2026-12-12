@@ -20,7 +20,8 @@ commands:
   build     Build the image into root's container storage, record its
             installed RPMs in manifest.txt, remove the image it replaced,
             show what changed since the last commit and offer to commit it
-  deploy    Stage the rebuilt image with "bootc upgrade" (reboot to apply)
+  deploy    Stage the rebuilt image (reboot to apply): "bootc upgrade" if the
+            host follows $image, else "bootc switch" to it
   update    bump + build (with the diff and commit offer), then offer to deploy
   status    Show the deployment status and the age of the base pin
   changes   Show package changes between deployments (staged vs booted,
@@ -154,7 +155,17 @@ build() {
   offer_commit
 }
 
-deploy() { sudo bootc upgrade; }
+deploy() { # The host follows another image on first use and after a release change.
+  local following transport=()
+  following=$(sudo bootc status --format json | jq -r '.spec.image.image // empty')
+  if [[ $following == "$image" ]]; then
+    sudo bootc upgrade
+  else
+    echo "switching from ${following:-no image} to $image"
+    [[ $image == localhost/* ]] && transport=(--transport containers-storage)
+    sudo bootc switch "${transport[@]}" "$image"
+  fi
+}
 
 # Booted vs staged deployment, or booted vs rollback when nothing is staged.
 # Extra arguments go to rpm-ostree db diff, e.g. --changelogs.
