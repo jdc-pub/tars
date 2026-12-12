@@ -11,13 +11,15 @@ COPY system/etc/pki/rpm-gpg/ /etc/pki/rpm-gpg/
 # The cache mount keeps downloaded RPMs between builds and stays out of the
 # image, so there is no "dnf clean all". --refresh re-fetches repo metadata
 # every build; without it the kept metadata would hide new versions.
-# packages.txt: one name or full spec per line; "#" starts a comment.
+# packages.txt: one name or full spec per line; "#" starts a comment. set -f
+# hands entries to dnf as written, so the shell never expands them as globs.
 # /run and /var hold no image content (bootc container lint): dnf's own state
 # goes, and package state directories are created at runtime by their units'
 # StateDirectory= and CacheDirectory=.
 COPY packages.txt /tmp/packages.txt
 RUN --mount=type=cache,target=/var/cache/libdnf5,sharing=locked \
-    pkgs=$(sed 's/#.*//' /tmp/packages.txt) \
+    set -f \
+ && pkgs=$(sed 's/#.*//' /tmp/packages.txt) \
  && dnf install -y --refresh --setopt=install_weak_deps=False \
       --setopt=keepcache=1 $pkgs \
  && rm -rf /tmp/packages.txt /run/dnf /var/lib/dnf /var/log/dnf5.log* \
