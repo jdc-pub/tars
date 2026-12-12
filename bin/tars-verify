@@ -57,7 +57,7 @@ done
 
 echo "packages.txt vs installed system"
 for e in "${entries[@]}"; do
-  rpm -q "$e" &>/dev/null || bad "not installed: $e"
+  rpm -q "$e" &>/dev/null || rpm -q --whatprovides "$e" &>/dev/null || bad "not installed: $e"
 done
 
 echo "manifest.txt vs installed system"
