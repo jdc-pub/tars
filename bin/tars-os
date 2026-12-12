@@ -18,8 +18,8 @@ commands:
   bump      Move the base pin (digests.txt) to the current digest of :$tag
             and show the change
   build     Build the image into root's container storage, record its
-            installed RPMs in manifest.txt, show what changed since the last
-            commit and offer to commit it
+            installed RPMs in manifest.txt, prune untagged images, show what
+            changed since the last commit and offer to commit it
   deploy    Stage the rebuilt image with "bootc upgrade" (reboot to apply)
   update    bump + build (with the diff and commit offer), then offer to deploy
   status    Show the deployment status
@@ -108,6 +108,9 @@ build() {
     echo "tars os: warning: base packages replaced or upgraded by this build:" >&2
     sed 's/^/  /' <<< "$changed" >&2
   fi
+
+  # Each build untags the previous image; bootc keeps its own copy.
+  sudo podman image prune -f >/dev/null
 
   show_changes || true
   offer_commit
